@@ -11,50 +11,81 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
 
     private let lock = NSLock()
-    private var busy = false               // ein Bild wird gerade kodiert/gesendet
+    private var busy = false
     private var lastFrameTime: CFTimeInterval = 0
     private var lastSendTime: CFTimeInterval = 0
     private var lastJpeg: Data?
     private var running = false
     private var everConnected = false
+    private var requestedSize = CGSize.zero   // Wunsch der PS4
 
-    private var quality = MirrorConfig.Quality.medium
+    private var resolution = MirrorConfig.Resolution.auto
+    private var framesPerSecond = 30.0
+    private var jpegQuality = 0.6
     private var sender: FrameSender?
-    private var keepaliveTimer: DispatchSourceTimer?
+    private var timer: DispatchSourceTimer?
+    private var sentFrames = 0
+    private var fpsWindowStart = CACurrentMediaTime()
 
     // MARK: - Lebenszyklus
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
-        quality = MirrorConfig.quality
+        resolution = MirrorConfig.resolution
+        framesPerSecond = Double(MirrorConfig.frameRate)
+        jpegQuality = MirrorConfig.jpegQuality
         running = true
+        MirrorConfig.publishStatus("connecting", detail: "PS4 wird gesucht …")
 
         Task {
-            var host = MirrorConfig.ps4Host
-            if let saved = host, await PS4Finder.probe(host: saved) == false {
-                host = nil
+            switch await self.resolveTarget() {
+            case .success(let target):
+                self.startSending(to: target)
+            case .failure(let message):
+                self.fail(message.text)
             }
-            if host == nil {
-                host = await PS4Finder.findPS4s(stopAtFirst: true).first
-            }
-            guard let found = host else {
-                self.fail("Keine PS4 gefunden. Läuft „PS-Share“ auf der PS4 und sind iPhone und PS4 im selben Netzwerk?")
-                return
-            }
-            MirrorConfig.ps4Host = found
-            self.startSending(to: found)
         }
     }
 
     override func broadcastFinished() {
         running = false
-        keepaliveTimer?.cancel()
-        keepaliveTimer = nil
+        timer?.cancel()
+        timer = nil
         sender?.close()
         sender = nil
+        MirrorConfig.publishStatus("idle", detail: "Beendet")
     }
 
-    override func broadcastPaused() {}
-    override func broadcastResumed() {}
+    struct Message: Error { let text: String }
+
+    private func resolveTarget() async -> Result<FrameSender.Target, Message> {
+        switch MirrorConfig.mode {
+        case .manual:
+            guard let hp = MirrorConfig.split(MirrorConfig.manualAddress, defaultPort: MirrorConfig.port) else {
+                return .failure(Message(text: "Keine Adresse eingetragen. Bitte in PS-Share eine IP oder Adresse eingeben."))
+            }
+            return .success(.init(host: hp.host, port: hp.port, relayCode: nil))
+
+        case .remote:
+            guard let hp = MirrorConfig.split(MirrorConfig.relayAddress, defaultPort: MirrorConfig.relayPort) else {
+                return .failure(Message(text: "Kein Relay-Server eingetragen."))
+            }
+            let code = MirrorConfig.relayCode
+            guard !code.isEmpty else {
+                return .failure(Message(text: "Kein Code eingetragen. Der Code steht auf dem Fernseher."))
+            }
+            return .success(.init(host: hp.host, port: hp.port, relayCode: code))
+
+        case .auto:
+            if let saved = MirrorConfig.lastFoundHost, await PS4Finder.probe(host: saved) {
+                return .success(.init(host: saved, port: MirrorConfig.port, relayCode: nil))
+            }
+            if let found = await PS4Finder.findPS4s(stopAtFirst: true).first {
+                MirrorConfig.lastFoundHost = found
+                return .success(.init(host: found, port: MirrorConfig.port, relayCode: nil))
+            }
+            return .failure(Message(text: "Keine PS4 im WLAN gefunden. Läuft „PS-Share“ auf der PS4? Für andere Netze „Von überall“ wählen."))
+        }
+    }
 
     // MARK: - Bilder
 
@@ -64,13 +95,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
         let now = CACurrentMediaTime()
         lock.lock()
-        let tooEarly = now - lastFrameTime < (1.0 / quality.framesPerSecond) * 0.9
+        let tooEarly = now - lastFrameTime < (1.0 / framesPerSecond) * 0.9
         if busy || tooEarly {
             lock.unlock()
-            return  // Bild auslassen: PS4/Netz kommt nicht hinterher oder zu viele Bilder
+            return
         }
         busy = true
         lastFrameTime = now
+        let box = targetBox()
         lock.unlock()
 
         var orientation = CGImagePropertyOrientation.up
@@ -81,25 +113,32 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
 
         encodeQueue.async {
-            guard let jpeg = self.encode(pixelBuffer, orientation: orientation) else {
+            guard let jpeg = self.encode(pixelBuffer, orientation: orientation, box: box) else {
                 self.setBusy(false)
                 return
             }
             self.lock.lock()
             self.lastJpeg = jpeg
             self.lastSendTime = CACurrentMediaTime()
+            self.sentFrames += 1
             self.lock.unlock()
             sender.send(jpeg: jpeg) { self.setBusy(false) }
         }
     }
 
-    private func encode(_ pixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation) -> Data? {
+    /// Größe, in die das Bild passen soll. Aufruf nur mit gehaltenem `lock`.
+    private func targetBox() -> CGSize {
+        if let fixed = resolution.size { return fixed }
+        if requestedSize.width > 0 && requestedSize.height > 0 { return requestedSize }
+        return CGSize(width: 1280, height: 720)
+    }
+
+    private func encode(_ pixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation, box: CGSize) -> Data? {
         autoreleasepool { () -> Data? in
             var image = CIImage(cvPixelBuffer: pixelBuffer).oriented(orientation)
             let extent = image.extent
             guard extent.width > 0, extent.height > 0 else { return nil }
 
-            let box = quality.maxSize
             let scale = min(1, min(box.width / extent.width, box.height / extent.height))
             if scale < 1 {
                 image = image.applyingFilter("CILanczosScaleTransform", parameters: [
@@ -107,7 +146,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
                     kCIInputAspectRatioKey: 1.0,
                 ])
             }
-            // Auf ganze Pixel bei (0,0) zuschneiden.
             image = image.transformed(by: CGAffineTransform(translationX: -image.extent.origin.x,
                                                             y: -image.extent.origin.y))
             let width = max(1, floor(extent.width * scale))
@@ -115,7 +153,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             image = image.cropped(to: CGRect(x: 0, y: 0, width: width, height: height))
 
             let options: [CIImageRepresentationOption: Any] = [
-                CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): quality.jpegQuality,
+                CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): jpegQuality,
             ]
             return ciContext.jpegRepresentation(of: image, colorSpace: colorSpace, options: options)
         }
@@ -129,20 +167,30 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     // MARK: - Verbindung
 
-    private func startSending(to host: String) {
-        let sender = FrameSender(host: host)
+    private func startSending(to target: FrameSender.Target) {
+        let sender = FrameSender(target: target)
+        let label = target.relayCode != nil ? "über Relay" : target.host
+        MirrorConfig.publishStatus("connecting", detail: "Verbinde mit \(label) …")
+
         sender.onConnected = { [weak self] in
             self?.everConnected = true
-            // Letztes Bild sofort schicken, damit die PS4 nicht leer bleibt.
+            MirrorConfig.publishStatus("live", detail: "Verbunden \(target.relayCode != nil ? "über Relay" : "mit \(target.host)")")
             self?.resendLastFrame(force: true)
         }
-        sender.onDisconnected = { [weak self] _ in
+        sender.onResolutionRequest = { [weak self] w, h in
+            guard let self = self else { return }
+            self.lock.lock()
+            self.requestedSize = CGSize(width: w, height: h)
+            self.lock.unlock()
+        }
+        sender.onDisconnected = { [weak self] reason in
             guard let self = self, self.running else { return }
             if !self.everConnected {
-                self.fail("Verbindung zur PS4 (\(host)) fehlgeschlagen. Ist „PS-Share“ auf der PS4 geöffnet?")
+                self.fail(reason.map { "Verbindung fehlgeschlagen: \($0)" }
+                          ?? "Verbindung zur PS4 fehlgeschlagen. Ist „PS-Share“ auf der PS4 geöffnet?")
                 return
             }
-            // Automatisch neu verbinden (z. B. nach kurzem WLAN-Aussetzer).
+            MirrorConfig.publishStatus("connecting", detail: "Verbindung unterbrochen – verbinde neu …")
             DispatchQueue.global().asyncAfter(deadline: .now() + 2) { [weak self] in
                 guard let self = self, self.running else { return }
                 self.sender?.connect()
@@ -151,13 +199,25 @@ final class SampleHandler: RPBroadcastSampleHandler {
         self.sender = sender
         sender.connect()
 
-        // iOS liefert bei unveraendertem Bildschirm keine neuen Bilder. Damit die
-        // Verbindung nicht als tot gilt, wird das letzte Bild jede Sekunde erneut gesendet.
+        // iOS liefert bei stehendem Bild keine neuen Bilder: letztes Bild jede
+        // Sekunde erneut senden (hält die Verbindung am Leben) und Status melden.
         let timer = DispatchSource.makeTimerSource(queue: encodeQueue)
         timer.schedule(deadline: .now() + 1, repeating: 1)
-        timer.setEventHandler { [weak self] in self?.resendLastFrame(force: false) }
+        timer.setEventHandler { [weak self] in
+            guard let self = self else { return }
+            self.resendLastFrame(force: false)
+            self.lock.lock()
+            let now = CACurrentMediaTime()
+            let fps = Double(self.sentFrames) / max(0.001, now - self.fpsWindowStart)
+            self.sentFrames = 0
+            self.fpsWindowStart = now
+            self.lock.unlock()
+            if self.everConnected, self.running {
+                MirrorConfig.publishStatus("live", detail: "Verbunden \(target.relayCode != nil ? "über Relay" : "mit \(target.host)")", fps: fps)
+            }
+        }
         timer.resume()
-        keepaliveTimer = timer
+        self.timer = timer
     }
 
     private func resendLastFrame(force: Bool) {
@@ -175,6 +235,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func fail(_ message: String) {
         running = false
+        MirrorConfig.publishStatus("error", detail: message)
         let error = NSError(domain: "PSShare", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
         finishBroadcastWithError(error)
     }

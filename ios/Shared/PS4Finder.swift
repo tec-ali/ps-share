@@ -3,11 +3,12 @@ import Network
 
 /// Findet PS4-Konsolen mit laufender PS-Share-App im lokalen Netz.
 /// Dazu wird jede Adresse des eigenen /24-Netzes auf Port 9988 angefragt und
-/// geprueft, ob sie mit "PSMIRROR 1\n" antwortet.
+/// geprueft, ob sie mit "PSMIRROR <version>\n" antwortet.
 enum PS4Finder {
     /// Prueft, ob unter `host` ein PS-Share-Server laeuft.
-    static func probe(host: String, timeout: TimeInterval = 1.5) async -> Bool {
-        guard let port = NWEndpoint.Port(rawValue: MirrorConfig.port) else { return false }
+    static func probe(host: String, port portNumber: UInt16 = MirrorConfig.port,
+                      timeout: TimeInterval = 1.5) async -> Bool {
+        guard let port = NWEndpoint.Port(rawValue: portNumber) else { return false }
         return await withCheckedContinuation { continuation in
             let queue = DispatchQueue(label: "psshare.probe")
             let connection = NWConnection(host: NWEndpoint.Host(host), port: port, using: .tcp)
@@ -24,9 +25,9 @@ enum PS4Finder {
             connection.stateUpdateHandler = { state in
                 switch state {
                 case .ready:
-                    let count = MirrorConfig.hello.count
+                    let count = MirrorConfig.helloLength
                     connection.receive(minimumIncompleteLength: count, maximumLength: count) { data, _, _, _ in
-                        finish(data == MirrorConfig.hello)
+                        finish(data?.starts(with: MirrorConfig.helloPrefix) ?? false)
                     }
                 case .failed, .waiting, .cancelled:
                     finish(false)
