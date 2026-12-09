@@ -1,113 +1,125 @@
-# PS-Share – iPhone-Bildschirm auf die PS4 spiegeln
+# PS-Share – Handy-Bildschirm auf die PS4 spiegeln
 
-PS-Share besteht aus zwei Apps:
+PS-Share spiegelt den Bildschirm deines **iPhones oder Android-Handys** auf eine **(gejailbreakte) PS4** – im selben WLAN oder über einen Relay-Server sogar **aus einem anderen Netz**.
 
-| Teil | Was es macht |
-|---|---|
-| **PS4-App** (`ps4/`, Homebrew-`.pkg`) | Startet einen kleinen Server (Port 9988), empfängt die Bilder und zeigt sie im Vollbild auf dem Fernseher an. |
-| **iPhone-App** (`ios/`) | Nimmt mit ReplayKit den kompletten iPhone-Bildschirm auf (auch andere Apps), verkleinert ihn, komprimiert ihn als JPEG und schickt ihn per WLAN an die PS4. |
+| Teil | Ordner | Was es macht |
+|---|---|---|
+| **PS4-App** | `ps4/` | Homebrew-`.pkg`. Empfängt die Bilder und zeigt sie im Vollbild. Animierte Oberfläche, Menü mit Themen und Bild-Einstellungen. |
+| **iPhone-App** | `ios/` | Nimmt per ReplayKit den ganzen Bildschirm auf und schickt ihn an die PS4. |
+| **Android-App** | `android/` | Nimmt per MediaProjection den ganzen Bildschirm auf und schickt ihn an die PS4. |
+| **Relay-Server** | `relay/` | Optional: verbindet Handy und PS4 über verschiedene Netze per Code. |
 
 ```
-iPhone (ReplayKit) ──JPEG über TCP/WLAN──▶ PS4 (Homebrew) ──▶ Fernseher
+Handy ──JPEG über TCP──▶ PS4 (Homebrew) ──▶ Fernseher
+        (direkt im WLAN oder über den Relay-Server)
 ```
 
-> **Voraussetzungen:** Eine **gejailbreakte PS4** (z. B. GoldHEN), um die Homebrew-`.pkg` zu installieren, und ein iPhone mit iOS 15 oder neuer. Es wird **nur das Bild** übertragen, kein Ton.
+> **Voraussetzungen:** PS4 mit Jailbreak (z. B. GoldHEN), iPhone mit iOS 15+ oder Android 8+. Es wird **nur das Bild** übertragen, kein Ton.
 
 ---
 
-## 1. Fertige Dateien herunterladen
+## 1. Dateien herunterladen
 
-Bei jedem Push baut GitHub Actions automatisch beide Apps:
+GitHub Actions baut bei jedem Push alles automatisch: **Actions → Build → letzter grüner Lauf → Artifacts**
 
-1. Im Repository auf **Actions → Build → letzter Lauf** gehen.
-2. Unten unter *Artifacts* herunterladen:
-   - `PS-Share-PS4-pkg` → enthält `IV0000-PSSH00001_00-PSSHAREMIRROR000.pkg`
-   - `PS-Share-iPhone-ipa` → enthält `PS-Share.ipa`
+| Artifact | Inhalt |
+|---|---|
+| `PS-Share-PS4-pkg` | `IV0000-PSSH00001_00-PSSHAREMIRROR000.pkg` |
+| `PS-Share-iPhone-ipa` | `PS-Share.ipa` (zum Sideloaden) |
+| `PS-Share-Android-apk` | `PS-Share-Android.apk` (direkt installierbar) |
 
-## 2. PS4-App installieren
+Die Artifacts sind ZIP-Dateien – zuerst entpacken.
 
-1. PS4 jailbreaken (GoldHEN laden).
-2. Die `.pkg` auf einen USB-Stick (FAT32/exFAT) kopieren, Stick an die PS4 → **Einstellungen → Debug-Einstellungen → Game → Package Installer** → PS-Share installieren.
-   (Alternativ per *Remote Package Installer* / FTP.)
-3. **PS-Share** auf der PS4 starten. Auf dem Fernseher erscheint die Adresse der PS4, z. B. `192.168.0.42:9988`.
+## 2. PS4-App
 
-## 3. iPhone-App installieren
+1. GoldHEN laden, `.pkg` per USB-Stick über **Einstellungen → Debug-Einstellungen → Game → Package Installer** installieren.
+2. **PS-Share** starten. Auf dem Fernseher steht die **IP-Adresse** der PS4 und – falls eingeschaltet – der **Code für die Fernverbindung**.
 
-**Variante A – ohne Mac (Sideloading):**
-`PS-Share.ipa` mit **AltStore**, **SideStore** oder **Sideloadly** und deiner Apple-ID installieren.
-Die App-Erweiterung (für die Bildschirmaufnahme) ist in der `.ipa` enthalten.
+**Menü: OPTIONS-Taste** (auch während des Spiegelns)
 
-**Variante B – mit Mac und Xcode:**
-```bash
-brew install xcodegen
-cd ios && xcodegen
-open PSShare.xcodeproj
-```
-Bei beiden Targets (*PSShare* und *PSShareBroadcast*) unter *Signing & Capabilities* dein Team wählen.
-Falls Xcode meckert, dass die Bundle-ID oder App Group schon vergeben ist: `com.psshare.mirror` und `group.com.psshare.mirror` in `ios/project.yml` und `ios/Shared/MirrorConfig.swift` durch eigene Namen ersetzen. Dann auf dem iPhone starten.
+| Einstellung | Möglichkeiten |
+|---|---|
+| Thema | Ozean, Sonnenuntergang, Wald, Neon, Mitternacht, Hell |
+| Bildmodus | Einpassen (alles sichtbar) · Ausfüllen (ohne Rand) · Strecken |
+| Stream-Auflösung | Automatisch · 540p · 720p · 1080p – wird ans Handy geschickt |
+| Statistik anzeigen | FPS, Auflösung und Datenrate oben rechts |
+| Animationen | Bewegter Hintergrund und Übergänge an/aus |
+| Fernverbindung | An/Aus, Relay-Server (Bildschirmtastatur), neuen Code erzeugen |
 
-## 4. Spiegeln
+Steuerung: Steuerkreuz ↑↓ wählen, ←→ ändern, ✕ bestätigen, ◯ zurück. Die Einstellungen werden in `/data/psshare/settings.ini` gespeichert.
 
-1. iPhone und PS4 ins **selbe Netzwerk** (PS4 am besten per LAN-Kabel).
-2. PS-Share auf der PS4 öffnen.
-3. PS-Share auf dem iPhone öffnen → **„PS4 im WLAN suchen“** (oder die IP vom Fernseher eintippen). Die Frage nach Zugriff auf das lokale Netzwerk **erlauben**.
-4. Qualität wählen und auf den runden Knopf → **„Übertragung starten“** tippen.
-5. Fertig – alles, was du auf dem iPhone machst, erscheint auf dem Fernseher.
-   Beenden: roter Balken/Statusleiste oben auf dem iPhone oder Kontrollzentrum.
+## 3. Handy-App
 
-Tipp: Das Spiegeln lässt sich auch direkt im **Kontrollzentrum** starten: *Bildschirmaufnahme* lange drücken → **PS-Share** → *Übertragung starten*. Ist keine IP gespeichert, sucht die Erweiterung die PS4 selbst.
+### iPhone
+`PS-Share.ipa` mit **AltStore**, **SideStore** oder **Sideloadly** installieren – oder mit Mac/Xcode: `brew install xcodegen && cd ios && xcodegen && open PSShare.xcodeproj` (bei beiden Targets dein Team wählen).
 
-| Qualität | Auflösung | Hinweis |
-|---|---|---|
-| Schnell | 960×540, 30 fps | geringste Verzögerung |
-| Ausgewogen | 1280×720, 30 fps | empfohlen |
-| Scharf | 1920×1080, 24 fps | braucht gutes WLAN |
+### Android
+`PS-Share-Android.apk` aufs Handy laden und öffnen („Installation aus unbekannten Quellen“ erlauben).
+
+### Spiegeln
+1. Verbindungsart wählen:
+   - **WLAN** – „PS4 suchen“ findet die PS4 automatisch.
+   - **Adresse** – IP oder Name eintippen, optional mit Port (`192.168.2.20`, `meinhaus.ddns.net:9988`). Für andere Netze zu Hause (Repeater, Gast-WLAN, zweiter Router) oder mit Portweiterleitung.
+   - **Von überall** – Code vom Fernseher + Relay-Server eintragen (siehe unten).
+2. Bild einstellen: **Auflösung** (Auto/540p/720p/1080p), **Bilder pro Sekunde** (15–60), **Schärfe**.
+3. **„Spiegeln starten“** tippen und die Bildschirmaufnahme erlauben.
+
+Über das 🎨-Symbol stellst du das **Thema** der App ein (dieselben 6 Themen wie auf der PS4) und schaltest Animationen an/aus.
+
+## 4. Fernverbindung (anderes WLAN, mobile Daten)
+
+Handy und PS4 sind in verschiedenen Netzen? Dann treffen sich beide auf einem kleinen **Relay-Server**. Die PS4 meldet sich dort mit ihrem 6-stelligen Code an, das Handy nennt denselben Code – der Server leitet das Bild weiter. **Kein Port muss an der PS4 geöffnet werden.**
+
+Den Relay-Server stellst du einmal irgendwo auf, wo er aus dem Internet erreichbar ist (TCP-Port **9989**):
+
+| Wo | Wie |
+|---|---|
+| Linux-Server / VPS / Raspberry Pi | `python3 relay/relay.py` (nur Python 3.8+, keine Pakete) oder als Dienst: `relay/psshare-relay.service` |
+| Mit Docker | `docker build -t psshare-relay relay && docker run -d -p 9989:9989 --restart=always psshare-relay` |
+| Zu Hause (PC/Raspberry Pi) | wie oben + im Router Portweiterleitung TCP 9989 auf dieses Gerät; mit DynDNS-Namen (z. B. `meinhaus.ddns.net`) |
+
+Dann:
+1. **PS4:** OPTIONS → Fernverbindung **An** → Relay-Server eintragen (z. B. `meinhaus.ddns.net`). Der Code erscheint auf dem Startbildschirm, die Statusanzeige wird grün.
+2. **Handy:** „Von überall“ → Code + denselben Relay-Server → Spiegeln starten.
+
+Hinweis: Über das Internet hängt die Bildqualität von der Upload-Geschwindigkeit ab – dort am besten 540p/720p mit 24 FPS wählen. Die Verbindung ist nicht verschlüsselt; wer den Code kennt, kann ein Bild an die PS4 senden. Mit „Neuen Code erzeugen“ machst du alte Codes ungültig.
 
 ## Fehlersuche
 
-- **„Keine PS4 gefunden“** – Läuft PS-Share auf der PS4? Stehen beide im selben Netz (kein Gast-WLAN, keine „Client-Isolation“ im Router)? Notfalls die IP vom Fernseher manuell eintragen.
-- **Ruckelt / hängt hinterher** – Qualität „Schnell“ wählen, PS4 per Kabel verbinden, iPhone näher an den Router.
-- **Bild ohne Ton** – So gewollt: ReplayKit-Ton wird nicht übertragen.
-- **PS4-App ohne iPhone testen** – vom PC: `pip install pillow && python3 tools/send_test.py <PS4-IP>` zeigt ein bewegtes Testbild.
+- **„Keine PS4 gefunden“** – Läuft PS-Share auf der PS4? Selbes Netz (kein Gast-WLAN/Client-Isolation)? Sonst „Adresse“ mit der IP vom Fernseher.
+- **Fernverbindung: Punkt bleibt rot/gelb** – Relay-Server läuft? Port 9989 erreichbar? Adresse auf PS4 und Handy gleich?
+- **„Keine PS4 mit diesem Code“** – Code vertippt oder Fernverbindung auf der PS4 aus.
+- **Ruckelt** – Auflösung 540p, 24 FPS, PS4 per LAN-Kabel.
+- **PS4 ohne Handy testen** – vom PC: `pip install pillow && python3 tools/send_test.py <PS4-IP>`.
 
 ---
 
 ## Für Entwickler
 
-### Aufbau
-
 ```
-ps4/
-  src/main_ps4.cpp        Videoausgabe (sceVideoOut), IP-Anzeige, Hauptschleife
-  src/mirror_server.*     TCP-Server + JPEG-Decoder-Thread (plattformunabhängig)
-  src/renderer.*          bilineares Skalieren (4 Threads), Statusbildschirm, 8x8-Schrift
-  test/main_linux.cpp     Linux-Version desselben Codes für automatische Tests
-  third_party/            stb_image (JPEG), font8x8 – beide Public Domain
-ios/
-  App/                    SwiftUI-App: PS4 suchen, Qualität, Start-Knopf
-  Broadcast/              ReplayKit-Erweiterung: Aufnahme → JPEG → TCP
-  Shared/                 Einstellungen (App Group) und PS4-Suche
-tools/
-  test_end_to_end.py      automatischer Test (läuft in CI)
-  send_test.py            Testbild vom PC an die PS4 senden
+ps4/src/main_ps4.cpp      Videoausgabe, Controller, Netzwerk-Init, Hauptschleife
+ps4/src/mirror_server.*   TCP-Server, Relay-Client, JPEG-Decoder (plattformunabhängig)
+ps4/src/ui.*              Oberfläche: Startbildschirm, Menü, Tastatur, Themen
+ps4/src/gfx.*             Software-Grafik: Formen, Alpha, Skalierung, TrueType-Text
+ps4/src/settings.*        Einstellungen (INI)
+ps4/test/main_linux.cpp   Linux-Version desselben Codes für Tests und Screenshots
+ios/                      SwiftUI-App + ReplayKit-Erweiterung (XcodeGen)
+android/                  Kotlin + Jetpack Compose, MediaProjection-Dienst
+relay/relay.py            Relay-Server (asyncio)
+tools/                    Test-Client, End-to-End-Tests, Testbild-Sender
 ```
 
-### Protokoll (TCP-Port 9988)
+### Protokoll v2 (TCP)
+1. PS4 → Handy: `PSMIRROR 2\n` (11 Bytes), dann jederzeit `RES <breite> <höhe>\n` (Wunsch-Auflösung, `0 0` = Handy entscheidet).
+2. Handy → PS4: `"PSMF"` + Länge (uint32 BE) + JPEG. Länge 0 = Keepalive. Bei stehendem Bild schickt das Handy jede Sekunde das letzte Bild erneut; nach 8 s Stille trennt die PS4.
+3. Relay (Port 9989): PS4 sendet `PSRELAY HOST <code>\n` → `OK`, `PING` alle 20 s, `GO` bei Kopplung. Handy sendet `PSRELAY JOIN <code>\n`; danach werden die Bytes unverändert durchgereicht (Fehler: `ERR NOHOST`).
 
-1. PS4 → iPhone direkt nach dem Verbinden: `PSMIRROR 1\n` (dient auch zur Suche im Netz).
-2. iPhone → PS4, beliebig oft: `"PSMF"` + Länge (uint32, Big Endian) + JPEG-Daten. Länge 0 = Keepalive.
-3. Kommen 8 s lang keine Daten, trennt die PS4. Das iPhone sendet bei stehendem Bild jede Sekunde das letzte Bild erneut.
-4. Ein neues Gerät übernimmt die Anzeige, sobald es sein erstes Paket schickt; reine Such-Verbindungen stören nicht.
-
-Die PS4 zeigt immer das **neueste** Bild an und verwirft ältere, das iPhone schickt erst dann ein neues Bild, wenn das vorige vom Netz übernommen wurde – so bleibt die Verzögerung klein.
-
-### Selbst bauen
-
+### Bauen & testen
 ```bash
-# Tests (Linux/macOS, braucht Pillow)
-cd ps4 && make test
-
-# PS4-Paket (braucht die OpenOrbis PS4 Toolchain, clang und ld.lld)
-export OO_PS4_TOOLCHAIN=/pfad/zu/OpenOrbis/PS4Toolchain
-cd ps4 && make
+cd ps4 && make test     # Server + Relay End-to-End (braucht Pillow)
+cd ps4 && make shots    # Screenshots aller PS4-Bildschirme nach build/shots/
+export OO_PS4_TOOLCHAIN=/pfad/zu/OpenOrbis/PS4Toolchain && cd ps4 && make   # .pkg
+cd android && gradle assembleRelease                                        # .apk (Android SDK nötig)
 ```
+
+Schrift: Gontserrat (SIL Open Font License, `ps4/assets/fonts/OFL.txt`). JPEG/TrueType: stb (Public Domain).
