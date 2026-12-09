@@ -1,0 +1,76 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  ps4:
+    name: PS4-App (.pkg)
+    runs-on: ubuntu-24.04
+    env:
+      OO_VERSION: v0.5.4
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Werkzeuge installieren
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld
+          python3 -m pip install --user pillow
+
+      - name: Tests (Linux-Version von Server + Renderer)
+        working-directory: ps4
+        run: make test
+
+      - name: OpenOrbis PS4 Toolchain laden
+        run: |
+          mkdir -p "$RUNNER_TEMP/oo"
+          curl -fsSL "https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/${OO_VERSION}/toolchain-llvm-18.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP/oo"
+          echo "OO_PS4_TOOLCHAIN=$RUNNER_TEMP/oo/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+
+      - name: PKG bauen
+        working-directory: ps4
+        run: make
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PS-Share-PS4-pkg
+          path: ps4/*.pkg
+
+  ios:
+    name: iPhone-App (.ipa, unsigniert)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode-Projekt erzeugen
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen
+
+      - name: Bauen
+        working-directory: ios
+        run: |
+          xcodebuild -project PSShare.xcodeproj -target PSShare -configuration Release \
+            -sdk iphoneos SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+
+      - name: IPA packen (ad-hoc signiert, mit Entitlements)
+        working-directory: ios
+        run: |
+          APP=build/Release-iphoneos/PSShare.app
+          codesign -f -s - --entitlements Broadcast/PSShareBroadcast.entitlements "$APP/PlugIns/PSShareBroadcast.appex"
+          codesign -f -s - --entitlements App/PSShare.entitlements "$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry PS-Share.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PS-Share-iPhone-ipa
+          path: ios/PS-Share.ipa
