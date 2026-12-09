@@ -32,9 +32,18 @@ jobs:
             | tar -xz -C "$RUNNER_TEMP/oo"
           echo "OO_PS4_TOOLCHAIN=$RUNNER_TEMP/oo/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
 
-      - name: PKG bauen
+      - name: eboot.bin, param.sfo und pkg.gp4 erzeugen
         working-directory: ps4
-        run: make
+        run: make pkg.gp4
+
+      # PkgTool.Core (.NET) braucht libssl1.1, das es erst wieder in Ubuntu 20.04 gibt.
+      - name: PKG bauen (Ubuntu 20.04)
+        run: |
+          docker run --rm -e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 \
+            -v "$OO_PS4_TOOLCHAIN":/oo:ro -v "$PWD/ps4":/work -w /work ubuntu:20.04 bash -c '
+              apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libssl1.1 libicu66 >/dev/null &&
+              /oo/bin/linux/PkgTool.Core pkg_build pkg.gp4 .'
+          ls -la ps4/*.pkg
 
       - uses: actions/upload-artifact@v4
         with:
