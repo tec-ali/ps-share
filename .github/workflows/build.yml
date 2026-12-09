@@ -114,7 +114,8 @@ jobs:
   release:
     name: Release veröffentlichen
     # Erstellt bzw. aktualisiert das Release "v<VERSION>" (Datei VERSION im Repo)
-    if: github.event_name != 'pull_request'
+    # Laeuft auch, wenn GitHub gerade keinen Mac fuer den iPhone-Build hat.
+    if: always() && github.event_name != 'pull_request' && needs.ps4.result == 'success' && needs.android.result == 'success'
     needs: [ps4, android, ios]
     runs-on: ubuntu-24.04
     permissions:
@@ -137,7 +138,7 @@ jobs:
         run: |
           cd dist
           mv IV0000-PSSH00001_00-PSSHAREMIRROR000.pkg "PS-Share-PS4-${TAG}.pkg"
-          mv PS-Share.ipa "PS-Share-iPhone-${TAG}.ipa"
+          if [ -f PS-Share.ipa ]; then mv PS-Share.ipa "PS-Share-iPhone-${TAG}.ipa"; fi
           mv PS-Share-Android.apk "PS-Share-Android-${TAG}.apk"
           ls -la
 
