@@ -5,6 +5,7 @@ ps4/pkg.gp4
 ps4/*.pkg
 ps4/sce_sys/param.sfo
 ps4/sce_sys/about/
+ps4/sce_module/
 
 # iOS (von XcodeGen erzeugt)
 ios/*.xcodeproj

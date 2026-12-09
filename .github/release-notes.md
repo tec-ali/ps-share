@@ -7,7 +7,10 @@
 | `PS-Share-Android-….apk` | Android 8+ – direkt installieren |
 | `PS-Share-iPhone-….ipa` | iPhone mit iOS 15+ – mit AltStore, SideStore oder Sideloadly installieren |
 
-### Neu in dieser Version
+### Neu in 2.0.1
+- **PS4:** Behoben: „The data for the following application is corrupted“ beim Starten. Im Paket fehlten die Systemmodule `libc.prx` und `libSceFios2.prx`. Bitte die alte PS-Share-Version zuerst löschen und dann die neue .pkg installieren.
+
+### Neu in 2.0.0
 - **PS4:** neues animiertes Design, Menü über die OPTIONS-Taste mit 6 Themen, Bildmodus (Einpassen/Ausfüllen/Strecken), Stream-Auflösung (Auto/540p/720p/1080p), Statistik-Anzeige
 - **iPhone:** neues Design mit Themen und Animationen, Einstellungen für Auflösung, Bilder pro Sekunde und Schärfe
 - **Android-App** (neu) mit denselben Funktionen

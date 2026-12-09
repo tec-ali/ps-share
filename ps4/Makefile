@@ -7,7 +7,7 @@
 # Benoetigt: OO_PS4_TOOLCHAIN (OpenOrbis PS4 Toolchain), clang, ld.lld
 
 TITLE       := PS-Share
-VERSION     := 1.00
+VERSION     := 1.01
 TITLE_ID    := PSSH00001
 CONTENT_ID  := IV0000-PSSH00001_00-PSSHAREMIRROR000
 
@@ -18,6 +18,8 @@ INTDIR      := build/ps4
 COMMON_SRCS := src/mirror_server.cpp src/gfx.cpp src/ui.cpp src/settings.cpp
 SRCS        := src/main_ps4.cpp $(COMMON_SRCS)
 ASSETS      := assets/fonts/Gontserrat-Regular.ttf
+# Ohne diese Module meldet die PS4 beim Start "Daten beschaedigt".
+MODULES     := sce_module/libc.prx sce_module/libSceFios2.prx
 OBJS        := $(patsubst src/%.cpp,$(INTDIR)/%.o,$(SRCS))
 ELF         := $(INTDIR)/psshare.elf
 
@@ -61,6 +63,10 @@ sce_sys/about/right.sprx:
 	mkdir -p sce_sys/about
 	cp $(TOOLCHAIN)/samples/hello_world/sce_sys/about/right.sprx $@
 
+sce_module/%.prx:
+	mkdir -p sce_module
+	cp $(TOOLCHAIN)/samples/hello_world/sce_module/$*.prx $@
+
 sce_sys/param.sfo: Makefile
 	$(TOOLCHAIN)/bin/$(CDIR)/PkgTool.Core sfo_new $@
 	$(TOOLCHAIN)/bin/$(CDIR)/PkgTool.Core sfo_setentry $@ APP_TYPE --type Integer --maxsize 4 --value 1
@@ -74,8 +80,11 @@ sce_sys/param.sfo: Makefile
 	$(TOOLCHAIN)/bin/$(CDIR)/PkgTool.Core sfo_setentry $@ TITLE_ID --type Utf8 --maxsize 12 --value '$(TITLE_ID)'
 	$(TOOLCHAIN)/bin/$(CDIR)/PkgTool.Core sfo_setentry $@ VERSION --type Utf8 --maxsize 8 --value '$(VERSION)'
 
-pkg.gp4: eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png $(ASSETS)
-	$(TOOLCHAIN)/bin/$(CDIR)/create-gp4 -out $@ --content-id=$(CONTENT_ID) --files "eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png $(ASSETS)"
+PKG_FILES   := eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png $(MODULES) $(ASSETS)
+
+pkg.gp4: $(PKG_FILES)
+	$(TOOLCHAIN)/bin/$(CDIR)/create-gp4 -out $@ --content-id=$(CONTENT_ID) --files "$(PKG_FILES)"
+	@grep -q libc.prx $@ && grep -q libSceFios2.prx $@ || (echo "sce_module fehlt im pkg.gp4" && exit 1)
 
 $(CONTENT_ID).pkg: pkg.gp4
 	$(TOOLCHAIN)/bin/$(CDIR)/PkgTool.Core pkg_build $< .
@@ -99,4 +108,4 @@ shots: $(LINUX_BIN)
 	python3 -c "import glob;from PIL import Image;[Image.open(p).save(p[:-4]+'.png') for p in glob.glob('build/shots/*.ppm')]"
 
 clean:
-	rm -rf build eboot.bin pkg.gp4 sce_sys/param.sfo $(CONTENT_ID).pkg
+	rm -rf build eboot.bin pkg.gp4 sce_module sce_sys/param.sfo $(CONTENT_ID).pkg
