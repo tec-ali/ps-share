@@ -114,9 +114,9 @@ jobs:
   release:
     name: Release veröffentlichen
     # Erstellt bzw. aktualisiert das Release "v<VERSION>" (Datei VERSION im Repo)
-    # Laeuft auch, wenn GitHub gerade keinen Mac fuer den iPhone-Build hat.
-    if: always() && github.event_name != 'pull_request' && needs.ps4.result == 'success'
-    needs: [ps4, android, ios]
+    # Wartet nur auf die PS4-PKG, damit sie sofort im Release ist.
+    if: github.event_name != 'pull_request'
+    needs: [ps4]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
