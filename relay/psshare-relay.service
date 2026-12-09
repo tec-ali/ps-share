@@ -1,0 +1,15 @@
+# systemd-Dienst fuer einen Linux-Server / Raspberry Pi:
+#   sudo cp relay.py /opt/psshare-relay.py
+#   sudo cp psshare-relay.service /etc/systemd/system/
+#   sudo systemctl enable --now psshare-relay
+[Unit]
+Description=PS-Share Relay
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -u /opt/psshare-relay.py --port 9989
+Restart=always
+DynamicUser=yes
+
+[Install]
+WantedBy=multi-user.target

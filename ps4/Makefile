@@ -11,11 +11,13 @@ VERSION     := 1.00
 TITLE_ID    := PSSH00001
 CONTENT_ID  := IV0000-PSSH00001_00-PSSHAREMIRROR000
 
-LIBS        := -lc -lkernel -lc++ -lSceVideoOut -lSceNet -lSceNetCtl -lSceSysmodule
+LIBS        := -lc -lkernel -lc++ -lSceVideoOut -lSceNet -lSceNetCtl -lSceSysmodule -lScePad -lSceUserService
 
 TOOLCHAIN   := $(OO_PS4_TOOLCHAIN)
 INTDIR      := build/ps4
-SRCS        := src/main_ps4.cpp src/mirror_server.cpp src/renderer.cpp
+COMMON_SRCS := src/mirror_server.cpp src/gfx.cpp src/ui.cpp src/settings.cpp
+SRCS        := src/main_ps4.cpp $(COMMON_SRCS)
+ASSETS      := assets/fonts/Gontserrat-Regular.ttf
 OBJS        := $(patsubst src/%.cpp,$(INTDIR)/%.o,$(SRCS))
 ELF         := $(INTDIR)/psshare.elf
 
@@ -34,7 +36,7 @@ CXXFLAGS_PS4 := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -O2 -std=
 LDFLAGS_PS4  := -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x --eh-frame-hdr \
                 -L$(TOOLCHAIN)/lib $(LIBS) $(TOOLCHAIN)/lib/crt1.o
 
-.PHONY: all elf clean test linux check-toolchain
+.PHONY: all elf clean test linux shots check-toolchain
 
 all: $(CONTENT_ID).pkg
 
@@ -72,8 +74,8 @@ sce_sys/param.sfo: Makefile
 	$(TOOLCHAIN)/bin/$(CDIR)/PkgTool.Core sfo_setentry $@ TITLE_ID --type Utf8 --maxsize 12 --value '$(TITLE_ID)'
 	$(TOOLCHAIN)/bin/$(CDIR)/PkgTool.Core sfo_setentry $@ VERSION --type Utf8 --maxsize 8 --value '$(VERSION)'
 
-pkg.gp4: eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png
-	$(TOOLCHAIN)/bin/$(CDIR)/create-gp4 -out $@ --content-id=$(CONTENT_ID) --files "eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png"
+pkg.gp4: eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png $(ASSETS)
+	$(TOOLCHAIN)/bin/$(CDIR)/create-gp4 -out $@ --content-id=$(CONTENT_ID) --files "eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png $(ASSETS)"
 
 $(CONTENT_ID).pkg: pkg.gp4
 	$(TOOLCHAIN)/bin/$(CDIR)/PkgTool.Core pkg_build $< .
@@ -83,12 +85,18 @@ LINUX_BIN := build/psshare-linux
 
 linux: $(LINUX_BIN)
 
-$(LINUX_BIN): src/mirror_server.cpp src/renderer.cpp test/main_linux.cpp src/*.h
+$(LINUX_BIN): $(COMMON_SRCS) test/main_linux.cpp src/*.h
 	mkdir -p build
-	$(CXX) -std=c++17 -O2 -Wall -Wextra -pthread -o $@ src/mirror_server.cpp src/renderer.cpp test/main_linux.cpp
+	$(CXX) -std=c++17 -O2 -Wall -Wextra -pthread -o $@ $(COMMON_SRCS) test/main_linux.cpp
 
 test: $(LINUX_BIN)
 	python3 ../tools/test_end_to_end.py $(LINUX_BIN)
+
+# Screenshots aller Bildschirme nach build/shots/*.png
+shots: $(LINUX_BIN)
+	mkdir -p build/shots
+	$(LINUX_BIN) shots build/shots assets/fonts/Gontserrat-Regular.ttf
+	python3 -c "import glob;from PIL import Image;[Image.open(p).save(p[:-4]+'.png') for p in glob.glob('build/shots/*.ppm')]"
 
 clean:
 	rm -rf build eboot.bin pkg.gp4 sce_sys/param.sfo $(CONTENT_ID).pkg
