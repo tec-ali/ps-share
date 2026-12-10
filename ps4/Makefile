@@ -7,7 +7,7 @@
 # Benoetigt: OO_PS4_TOOLCHAIN (OpenOrbis PS4 Toolchain), clang, ld.lld
 
 TITLE       := PS-Share
-VERSION     := 1.01
+VERSION     := 1.02
 TITLE_ID    := PSSH00001
 CONTENT_ID  := IV0000-PSSH00001_00-PSSHAREMIRROR000
 

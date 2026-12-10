@@ -33,6 +33,9 @@ void ring(const Surface& s, float cx, float cy, float r, float thickness, uint32
 void verticalGradient(const Surface& s, uint32_t top, uint32_t bottom);
 void darken(const Surface& s, int alpha);  // ganze Flaeche abdunkeln
 
+// Vergroessert ein kleines Bild (0xFFRRGGBB) weich um genau Faktor 4 (dst = 4x src).
+void upscale4x(const Surface& dst, const uint32_t* src, int sw, int sh);
+
 // Zeichnet ein Bild bildschirmfuellend (bilinear, mehrere Threads).
 void drawFrame(const Surface& dst, const Frame& frame, DisplayMode mode);
 

@@ -7,6 +7,10 @@
 | `PS-Share-Android-….apk` | Android 8+ – direkt installieren |
 | `PS-Share-iPhone-….ipa` | iPhone mit iOS 15+ – mit AltStore, SideStore oder Sideloadly installieren |
 
+### Neu in 2.0.2
+- **PS4:** Menü und Animationen deutlich flüssiger. Gezeichnet wird jetzt im normalen Arbeitsspeicher statt direkt im (für die CPU sehr langsamen) Grafikspeicher, der Hintergrund wird viel sparsamer berechnet, und hinter dem Menü steht ein Standbild.
+- **PS4:** Die Menü-Markierung bewegt sich jetzt immer gleich schnell, und kein Tastendruck geht mehr verloren.
+
 ### Neu in 2.0.1
 - **PS4:** Behoben: „The data for the following application is corrupted“ beim Starten. Im Paket fehlten die Systemmodule `libc.prx` und `libSceFios2.prx`. Bitte die alte PS-Share-Version zuerst löschen und dann die neue .pkg installieren.
 

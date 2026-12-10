@@ -14,6 +14,8 @@
 
 #include <chrono>
 #include <string>
+#include <thread>
+#include <vector>
 
 #include "gfx.h"
 #include "mirror_server.h"
@@ -65,8 +67,16 @@ struct VideoOut {
         return true;
     }
 
-    psshare::Surface backSurface() const {
-        return psshare::Surface{static_cast<uint32_t*>(buffers[current]), kWidth, kHeight, kWidth};
+    // Der Bildspeicher der Grafikkarte ist fuer die CPU nur schnell beschreibbar,
+    // Lesen ist extrem langsam. Deshalb wird in normalem RAM gezeichnet und das
+    // fertige Bild nur noch am Stueck hineinkopiert.
+    void present(const uint32_t* canvas) {
+        uint32_t* dst = static_cast<uint32_t*>(buffers[current]);
+        const size_t half = size_t(kWidth) * kHeight / 2;
+        std::thread t([=] { memcpy(dst, canvas, half * 4); });
+        memcpy(dst + half, canvas + half, half * 4);
+        t.join();
+        flip();
     }
 
     void flip() {
@@ -105,10 +115,14 @@ struct Pad {
     template <typename F>
     void poll(double now, F&& emit) {
         if (handle < 0) return;
-        OrbisPadData data;
-        if (scePadReadState(handle, &data) != 0 || !data.connected) return;
-        const uint32_t b = data.buttons;
-        const uint32_t pressed = b & ~prev;
+        // Gepuffert lesen: so geht kein kurzer Tastendruck verloren, auch wenn ein
+        // Bild einmal laenger dauert.
+        OrbisPadData samples[16];
+        int count = scePadRead(handle, samples, 16);
+        if (count <= 0) {
+            if (scePadReadState(handle, &samples[0]) != 0) return;
+            count = 1;
+        }
         struct Map { uint32_t mask; psshare::Button btn; } map[] = {
             {ORBIS_PAD_BUTTON_UP, psshare::Button::Up},       {ORBIS_PAD_BUTTON_DOWN, psshare::Button::Down},
             {ORBIS_PAD_BUTTON_LEFT, psshare::Button::Left},   {ORBIS_PAD_BUTTON_RIGHT, psshare::Button::Right},
@@ -118,23 +132,29 @@ struct Pad {
             {ORBIS_PAD_BUTTON_OPTIONS, psshare::Button::Options}, {ORBIS_PAD_BUTTON_L1, psshare::Button::L1},
             {ORBIS_PAD_BUTTON_R1, psshare::Button::R1},
         };
-        for (const auto& m : map) {
-            if (pressed & m.mask) {
-                emit(m.btn);
-                heldButton = m.mask;
-                heldSince = now;
-                lastRepeat = now;
+        uint32_t b = prev;
+        for (int i = 0; i < count; i++) {
+            if (!samples[i].connected) continue;
+            b = samples[i].buttons;
+            const uint32_t pressed = b & ~prev;
+            for (const auto& m : map) {
+                if (pressed & m.mask) {
+                    emit(m.btn);
+                    heldButton = m.mask;
+                    heldSince = now;
+                    lastRepeat = now;
+                }
             }
+            if (!(b & heldButton)) heldButton = 0;
+            prev = b;
         }
         // Gehaltenes Steuerkreuz wiederholen
         const uint32_t dpad = ORBIS_PAD_BUTTON_UP | ORBIS_PAD_BUTTON_DOWN | ORBIS_PAD_BUTTON_LEFT | ORBIS_PAD_BUTTON_RIGHT;
-        if ((heldButton & dpad) && (b & heldButton) && now - heldSince > 0.4 && now - lastRepeat > 0.11) {
+        if ((heldButton & dpad) && (b & heldButton) && now - heldSince > 0.35 && now - lastRepeat > 0.09) {
             for (const auto& m : map)
                 if (m.mask == heldButton) emit(m.btn);
             lastRepeat = now;
         }
-        if (!(b & heldButton)) heldButton = 0;
-        prev = b;
     }
 };
 
@@ -219,6 +239,9 @@ int main() {
     };
     apply();
 
+    std::vector<uint32_t> canvasPixels(size_t(kWidth) * kHeight, 0xFF000000u);
+    const psshare::Surface canvas{canvasPixels.data(), kWidth, kHeight, kWidth};
+
     double lastIpCheck = -10;
     for (;;) {
         const double now = secondsNow();
@@ -228,8 +251,8 @@ int main() {
         }
         pad.poll(now, [&](psshare::Button b) { ui.input(b); });
 
-        if (ui.render(video.backSurface(), now)) {
-            video.flip();
+        if (ui.render(canvas, now)) {
+            video.present(canvasPixels.data());
         } else {
             sceKernelUsleep(4000);
         }

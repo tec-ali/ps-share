@@ -34,7 +34,10 @@ public:
     // Wird aufgerufen, wenn der Benutzer Einstellungen aendert.
     std::function<void()> onSettingsChanged;
 
-    void setIpAddress(const std::string& ip) { ip_ = ip; }
+    void setIpAddress(const std::string& ip) {
+        if (ip != ip_) homeBackdropValid_ = false;
+        ip_ = ip;
+    }
     void setPort(uint16_t port) { port_ = port; }
     void input(Button b);
 
@@ -83,6 +86,8 @@ private:
     double menuAnimStart_ = -10;  // fuer Einblenden
     int menuIndex_ = 0;
     float highlightY_ = 0;
+    bool highlightMoving_ = false;
+    double lastMenuDraw_ = 0;
 
     // Tastatur
     bool keyboardOpen_ = false;
@@ -98,10 +103,13 @@ private:
     double connectTime_ = -10;
     uint64_t lastSeq_ = 0;
     uint64_t lastStatusGen_ = ~0ull;
-    std::vector<uint32_t> bgCache_;   // animierter Hintergrund (20x/s neu berechnet)
+    std::vector<uint32_t> bgCache_;   // animierter Hintergrund (15x/s, klein berechnet + hochskaliert)
+    std::vector<uint32_t> bgSmall_;
     double bgTime_ = -10;
     int bgTheme_ = -1;
     bool bgAnimated_ = true;
+    std::vector<uint32_t> homeBackdrop_;  // abgedunkelter Startbildschirm hinter dem Menue
+    bool homeBackdropValid_ = false;
     std::vector<uint32_t> backdrop_;  // abgedunkeltes Standbild hinter dem Menue
     uint64_t backdropSeq_ = ~0ull;
     int backdropTheme_ = -1;

@@ -195,9 +195,42 @@ static int shots(char** argv) {
     return 0;
 }
 
+// Misst, wie lange ein Bild im Startbildschirm und im Menue dauert.
+static int bench(char** argv) {
+    Font font;
+    if (!font.load(argv[2])) return 1;
+    std::vector<uint32_t> pixels(1920 * 1080);
+    Surface s{pixels.data(), 1920, 1080, 1920};
+    Settings settings;
+    settings.code = "482913";
+    MirrorServer server;
+    Ui ui(settings, server, font);
+    ui.setIpAddress("192.168.178.42");
+    double t = 1.0;
+    auto run = [&](const char* name, int frames, bool scroll) {
+        for (int i = 0; i < 20; i++) { t += 1.0 / 60; ui.render(s, t); }  // aufwaermen
+        double total = 0, worst = 0;
+        for (int i = 0; i < frames; i++) {
+            t += 1.0 / 60;
+            if (scroll && i % 8 == 0) ui.input(Button::Down);
+            auto a = std::chrono::steady_clock::now();
+            ui.render(s, t);
+            double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count();
+            total += ms;
+            worst = std::max(worst, ms);
+        }
+        printf("BENCH %-6s %6.2f ms/Bild im Schnitt, %6.2f ms max\n", name, total / frames, worst);
+    };
+    run("home", 240, false);
+    ui.input(Button::Options);
+    run("menu", 240, true);
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc >= 5 && strcmp(argv[1], "serve") == 0) return serve(argc, argv);
     if (argc >= 4 && strcmp(argv[1], "shots") == 0) return shots(argv);
+    if (argc >= 3 && strcmp(argv[1], "bench") == 0) return bench(argv);
     fprintf(stderr, "Aufruf: %s serve <port> <ordner> <bilder> [relay:port code] | shots <ordner> <ttf>\n", argv[0]);
     return 2;
 }

@@ -50,6 +50,7 @@ const Theme& Ui::theme() const {
 
 void Ui::changed() {
     forceRedraw_ = true;
+    homeBackdropValid_ = false;
     if (onSettingsChanged) onSettingsChanged();
 }
 
@@ -98,6 +99,8 @@ void Ui::input(Button b) {
             menuAnimStart_ = now_;
             menuIndex_ = 0;
             backdropSeq_ = ~0ull;
+            homeBackdropValid_ = false;
+            lastMenuDraw_ = now_;
         }
         return;
     }
@@ -261,8 +264,11 @@ bool Ui::render(const Surface& s, double now) {
     const bool statusChanged = server_.statusGeneration() != lastStatusGen_;
     const bool toastActive = now - toastStart_ < 3.5;
     const bool fading = connected && now - connectTime_ < 0.5;
-    const bool menuAnimating = (menuOpen_ || keyboardOpen_) && (now - menuAnimStart_ < 0.4 || settings_.animations);
-    const bool homeAnimating = !connected && settings_.animations;
+    // Hinter dem Menue steht ein Standbild – neu zeichnen nur, solange sich etwas bewegt.
+    const bool menuAnimating = (menuOpen_ || keyboardOpen_) &&
+                               (now - menuAnimStart_ < 0.4 || highlightMoving_ || (keyboardOpen_ && settings_.animations));
+    if (statusChanged) homeBackdropValid_ = false;
+    const bool homeAnimating = !connected && settings_.animations && !menuOpen_;
 
     if (!(forceRedraw_ || newFrame || statusChanged || toastActive || fading || menuAnimating || homeAnimating)) {
         return false;
@@ -274,8 +280,19 @@ bool Ui::render(const Surface& s, double now) {
     if (connected && frame) {
         drawMirror(s, now, st, frame.get());
     } else {
-        drawHome(s, now, st);
-        if (menuOpen_) darken(s, 120);
+        if (menuOpen_) {
+            const size_t n = size_t(s.pitch) * s.height;
+            if (!homeBackdropValid_ || homeBackdrop_.size() != n) {
+                drawHome(s, now, st);
+                darken(s, 120);
+                homeBackdrop_.assign(s.pixels, s.pixels + n);
+                homeBackdropValid_ = true;
+            } else {
+                std::copy(homeBackdrop_.begin(), homeBackdrop_.end(), s.pixels);
+            }
+        } else {
+            drawHome(s, now, st);
+        }
     }
     if (menuOpen_) drawMenu(s, now);
     if (keyboardOpen_) drawKeyboard(s, now);
@@ -287,31 +304,51 @@ void Ui::drawBackground(const Surface& s, double t) {
     const Theme& th = theme();
     const size_t n = size_t(s.pitch) * s.height;
     const bool valid = bgCache_.size() == n && bgTheme_ == settings_.theme && bgAnimated_ == settings_.animations;
-    if (valid && (!settings_.animations || t - bgTime_ < 0.05)) {
-        std::copy(bgCache_.begin(), bgCache_.end(), s.pixels);
-        return;
+    if (!valid || (settings_.animations && t - bgTime_ >= 1.0 / 15)) {
+        bgTime_ = t;
+        bgTheme_ = settings_.theme;
+        bgAnimated_ = settings_.animations;
+        if (!settings_.animations) t = 0;
+        // Weiche Lichtflecken in kleiner Aufloesung berechnen (ein Sechzehntel der
+        // Pixel) und danach weich hochskalieren – sieht gleich aus, kostet kaum CPU.
+        const int W = 480, H = 270;
+        bgSmall_.resize(size_t(W) * H);
+        struct Blob { float x, y, r, sx, sy, phase; bool second; } blobs[] = {
+            {0.18f, 0.25f, 0.30f, 0.07f, 0.05f, 0.0f, false},
+            {0.82f, 0.70f, 0.34f, 0.06f, 0.08f, 2.1f, true},
+            {0.60f, 0.15f, 0.22f, 0.09f, 0.04f, 4.2f, true},
+        };
+        struct Placed { float cx, cy, invR2, r, g, b; } placed[3];
+        for (int k = 0; k < 3; k++) {
+            const Blob& b = blobs[k];
+            const float r = H * b.r;
+            const uint32_t c = b.second ? th.accent2 : th.accent;
+            placed[k] = {W * (b.x + b.sx * float(std::sin(t * 0.25 + b.phase))),
+                         H * (b.y + b.sy * float(std::cos(t * 0.21 + b.phase))), 1.0f / (r * r),
+                         float((c >> 16) & 0xFF), float((c >> 8) & 0xFF), float(c & 0xFF)};
+        }
+        uint32_t* out = bgSmall_.data();
+        for (int y = 0; y < H; y++) {
+            const uint32_t base = mix(rgb(th.bgTop), rgb(th.bgBottom), y * 256 / (H - 1));
+            const float br = float((base >> 16) & 0xFF), bgc = float((base >> 8) & 0xFF), bb = float(base & 0xFF);
+            for (int x = 0; x < W; x++) {
+                float r = br, g = bgc, b = bb;
+                for (const Placed& p : placed) {
+                    const float dx = x + 0.5f - p.cx, dy = y + 0.5f - p.cy;
+                    const float d2 = (dx * dx + dy * dy) * p.invR2;
+                    if (d2 >= 1.0f) continue;
+                    const float w = 0.17f * (1.0f - std::sqrt(d2));
+                    r += (p.r - r) * w;
+                    g += (p.g - g) * w;
+                    b += (p.b - b) * w;
+                }
+                *out++ = 0xFF000000u | (uint32_t(r) << 16) | (uint32_t(g) << 8) | uint32_t(b);
+            }
+        }
+        bgCache_.resize(n);
+        upscale4x(Surface{bgCache_.data(), s.width, s.height, s.pitch}, bgSmall_.data(), W, H);
     }
-    bgTime_ = t;
-    bgTheme_ = settings_.theme;
-    bgAnimated_ = settings_.animations;
-    verticalGradient(s, rgb(th.bgTop), rgb(th.bgBottom));
-    if (!settings_.animations) t = 0;
-    // Langsam treibende, weiche Lichtflecken
-    const float W = float(s.width), H = float(s.height);
-    struct Blob { float x, y, r, sx, sy, phase; bool second; } blobs[] = {
-        {0.18f, 0.25f, 0.30f, 0.07f, 0.05f, 0.0f, false},
-        {0.82f, 0.70f, 0.34f, 0.06f, 0.08f, 2.1f, true},
-        {0.60f, 0.15f, 0.22f, 0.09f, 0.04f, 4.2f, true},
-    };
-    for (const Blob& b : blobs) {
-        float cx = W * (b.x + b.sx * float(std::sin(t * 0.25 + b.phase)));
-        float cy = H * (b.y + b.sy * float(std::cos(t * 0.21 + b.phase)));
-        float r = H * b.r;
-        uint32_t c = rgb(b.second ? th.accent2 : th.accent);
-        // viele duenne Schichten = weicher Rand ohne sichtbare Stufen
-        for (int i = 0; i < 9; i++) circle(s, cx, cy, r * (1.0f - i * 0.1f), c, 5);
-    }
-    bgCache_.assign(s.pixels, s.pixels + n);
+    std::copy(bgCache_.begin(), bgCache_.end(), s.pixels);
 }
 
 void Ui::drawLogo(const Surface& s, int cx, int cy, double t, int alpha) {
@@ -484,8 +521,13 @@ void Ui::drawMenu(const Surface& s, double t) {
     auto items = visibleItems();
     const int itemH = 74, listTop = y + 136;
     float target = float(listTop + menuIndex_ * itemH);
-    highlightY_ = settings_.animations ? highlightY_ + (target - highlightY_) * 0.35f : target;
-    if (std::fabs(highlightY_ - target) > 400) highlightY_ = target;
+    // Zeitbasiert, damit die Markierung gleich schnell ist – egal wie viele Bilder pro Sekunde.
+    const double dt = std::max(0.0, std::min(0.1, t - lastMenuDraw_));
+    lastMenuDraw_ = t;
+    const float k = float(1.0 - std::exp(-dt * 22.0));
+    highlightY_ = settings_.animations ? highlightY_ + (target - highlightY_) * k : target;
+    if (std::fabs(highlightY_ - target) > 400 || std::fabs(highlightY_ - target) < 0.5f) highlightY_ = target;
+    highlightMoving_ = highlightY_ != target;
     roundRect(s, x + 26, int(highlightY_), panelW - 52, itemH - 10, 22, rgb(th.accent), 60 * alpha / 255);
     roundRectOutline(s, x + 26, int(highlightY_), panelW - 52, itemH - 10, 22, 2, rgb(th.accent), alpha);
 

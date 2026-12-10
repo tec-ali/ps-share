@@ -168,6 +168,46 @@ void darken(const Surface& s, int alpha) {
 // ---------------------------------------------------------------------------
 // Bild skalieren
 
+static inline uint32_t lerpPacked(uint32_t a, uint32_t b, uint32_t w) {
+    const uint32_t iw = 256 - w;
+    const uint32_t rb = (((a & 0x00FF00FFu) * iw + (b & 0x00FF00FFu) * w) >> 8) & 0x00FF00FFu;
+    const uint32_t g = (((a & 0x0000FF00u) * iw + (b & 0x0000FF00u) * w) >> 8) & 0x0000FF00u;
+    return 0xFF000000u | rb | g;
+}
+
+void upscale4x(const Surface& dst, const uint32_t* src, int sw, int sh) {
+    // Gewichte der vier Zielpixel zwischen zwei Quellpixeln (bilinear, Pixelmitten).
+    static const int kOff[4] = {-1, -1, 0, 0};
+    static const uint32_t kW[4] = {160, 224, 32, 96};
+    const int dw = std::min(dst.width, sw * 4), dh = std::min(dst.height, sh * 4);
+    std::vector<uint32_t> wide(size_t(sh) * sw * 4);
+    for (int r = 0; r < sh; r++) {
+        const uint32_t* in = src + size_t(r) * sw;
+        uint32_t* out = wide.data() + size_t(r) * sw * 4;
+        for (int i = 0; i < sw; i++)
+            for (int k = 0; k < 4; k++) {
+                const int a = std::max(0, std::min(sw - 1, i + kOff[k]));
+                const int b = std::max(0, std::min(sw - 1, a + 1));
+                *out++ = lerpPacked(in[a], in[b], kW[k]);
+            }
+    }
+    auto rows = [&](int y0, int y1) {
+        for (int y = y0; y < y1; y++) {
+            const int i = y / 4, k = y % 4;
+            const int a = std::max(0, std::min(sh - 1, i + kOff[k]));
+            const int b = std::max(0, std::min(sh - 1, a + 1));
+            const uint32_t* ra = wide.data() + size_t(a) * sw * 4;
+            const uint32_t* rb = wide.data() + size_t(b) * sw * 4;
+            uint32_t* out = dst.pixels + size_t(y) * dst.pitch;
+            const uint32_t w = kW[k];
+            for (int x = 0; x < dw; x++) out[x] = lerpPacked(ra[x], rb[x], w);
+        }
+    };
+    std::thread t(rows, 0, dh / 2);
+    rows(dh / 2, dh);
+    t.join();
+}
+
 void drawFrame(const Surface& dst, const Frame& frame, DisplayMode mode) {
     const int sw = frame.width, sh = frame.height;
     if (sw <= 0 || sh <= 0 || frame.rgb.size() < size_t(sw) * sh * 3) {
