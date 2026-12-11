@@ -1,20 +1,22 @@
-# PS-Share – Handy-Bildschirm auf die PS4 spiegeln
+# PS-Share – Mirror your phone screen to your PS4
 
-PS-Share spiegelt den Bildschirm deines **iPhones oder Android-Handys** auf eine **(gejailbreakte) PS4** – im selben WLAN oder über einen Relay-Server sogar **aus einem anderen Netz**.
+PS-Share mirrors the screen of your **iPhone or Android phone** to a **(jailbroken) PS4** – on the same Wi-Fi, or through a relay server even **from a different network**.
 
-| Teil | Ordner | Was es macht |
+| Part | Folder | What it does |
 |---|---|---|
-| **PS4-App** | `ps4/` | Homebrew-`.pkg`. Empfängt die Bilder und zeigt sie im Vollbild. Animierte Oberfläche, Menü mit Themen und Bild-Einstellungen. |
-| **iPhone-App** | `ios/` | Nimmt per ReplayKit den ganzen Bildschirm auf und schickt ihn an die PS4. |
-| **Android-App** | `android/` | Nimmt per MediaProjection den ganzen Bildschirm auf und schickt ihn an die PS4. |
-| **Relay-Server** | `relay/` | Optional: verbindet Handy und PS4 über verschiedene Netze per Code. |
+| **PS4 app** | `ps4/` | Homebrew `.pkg`. Receives the frames and shows them full screen. Animated interface, menu with themes and picture settings. |
+| **iPhone app** | `ios/` | Captures the whole screen with ReplayKit and sends it to the PS4. |
+| **Android app** | `android/` | Captures the whole screen with MediaProjection and sends it to the PS4. |
+| **Relay server** | `relay/` | Optional: connects phone and PS4 across different networks using a code. |
 
 ```
-Handy ──JPEG über TCP──▶ PS4 (Homebrew) ──▶ Fernseher
-        (direkt im WLAN oder über den Relay-Server)
+Phone ──JPEG over TCP──▶ PS4 (homebrew) ──▶ TV
+        (directly on Wi-Fi or through the relay server)
 ```
 
-> **Voraussetzungen:** PS4 mit Jailbreak (z. B. GoldHEN), iPhone mit iOS 15+ oder Android 8+. Es wird **nur das Bild** übertragen, kein Ton.
+> **Requirements:** a jailbroken PS4 (e.g. GoldHEN), an iPhone with iOS 15+ or Android 8+. Only the **picture** is sent, no sound.
+>
+> The apps themselves are in German. Button and menu names are quoted below as they appear in the app, with the English meaning next to them.
 
 ---
 
@@ -22,111 +24,115 @@ Handy ──JPEG über TCP──▶ PS4 (Homebrew) ──▶ Fernseher
 
 **PS-Share – made by [tec-ali](https://github.com/tec-ali)**
 
-## 1. Dateien herunterladen
+## 1. Download
 
-GitHub Actions baut bei jedem Push alles automatisch: **Actions → Build → letzter grüner Lauf → Artifacts**
+Get the latest version from **[Releases](https://github.com/tec-ali/ps-share/releases)**:
 
-| Artifact | Inhalt |
+| File | For |
 |---|---|
-| `PS-Share-PS4-pkg` | `IV0000-PSSH00001_00-PSSHAREMIRROR000.pkg` |
-| `PS-Share-iPhone-ipa` | `PS-Share.ipa` (zum Sideloaden) |
-| `PS-Share-Android-apk` | `PS-Share-Android.apk` (direkt installierbar) |
+| `PS-Share-PS4-….pkg` | PS4 with GoldHEN |
+| `PS-Share-Android-….apk` | Android 8+ |
+| `PS-Share-iPhone-….ipa` | iPhone with iOS 15+ (sideload) |
 
-Die Artifacts sind ZIP-Dateien – zuerst entpacken.
+Every push is also built by GitHub Actions: **Actions → Build → latest green run → Artifacts** (ZIP files, unzip first).
 
-## 2. PS4-App
+## 2. PS4 app
 
-1. GoldHEN laden, `.pkg` per USB-Stick über **Einstellungen → Debug-Einstellungen → Game → Package Installer** installieren.
-2. **PS-Share** starten. Auf dem Fernseher steht die **IP-Adresse** der PS4 und – falls eingeschaltet – der **Code für die Fernverbindung**.
+1. Load GoldHEN, copy the `.pkg` to a USB stick (FAT32/exFAT) and install it via **Settings → Debug Settings → Game → Package Installer**. If an older PS-Share is installed, delete it first.
+2. Start **PS-Share**. The TV shows the PS4's **IP address** and – if enabled – the **code for remote connection**.
 
-**Menü: OPTIONS-Taste** (auch während des Spiegelns)
+**Menu: OPTIONS button** (also while mirroring)
 
-| Einstellung | Möglichkeiten |
+| Setting (in the app) | Options |
 |---|---|
-| Thema | Ozean, Sonnenuntergang, Wald, Neon, Mitternacht, Hell |
-| Bildmodus | Einpassen (alles sichtbar) · Ausfüllen (ohne Rand) · Strecken |
-| Stream-Auflösung | Automatisch · 540p · 720p · 1080p – wird ans Handy geschickt |
-| Statistik anzeigen | FPS, Auflösung und Datenrate oben rechts |
-| Animationen | Bewegter Hintergrund und Übergänge an/aus |
-| Fernverbindung | An/Aus, Relay-Server (Bildschirmtastatur), neuen Code erzeugen |
+| „Thema“ (theme) | Ozean (ocean), Sonnenuntergang (sunset), Wald (forest), Neon, Mitternacht (midnight), Hell (light) |
+| „Bildmodus“ (picture mode) | Einpassen (fit, everything visible) · Ausfüllen (fill, no borders) · Strecken (stretch) |
+| „Stream-Auflösung“ (stream resolution) | Automatisch (auto) · 540p · 720p · 1080p – sent to the phone |
+| „Statistik anzeigen“ (show stats) | FPS, resolution and data rate in the top right |
+| „Animationen“ (animations) | Animated background and transitions on/off |
+| „Fernverbindung“ (remote connection) | On/off, relay server (on-screen keyboard), generate new code |
 
-Steuerung: Steuerkreuz ↑↓ wählen, ←→ ändern, ✕ bestätigen, ◯ zurück. Die Einstellungen werden in `/data/psshare/settings.ini` gespeichert.
+Controls: D-pad ↑↓ select, ←→ change, ✕ confirm, ◯ back. Settings are saved to `/data/psshare/settings.ini`.
 
-## 3. Handy-App
+## 3. Phone app
 
 ### iPhone
-`PS-Share.ipa` mit **AltStore**, **SideStore** oder **Sideloadly** installieren – oder mit Mac/Xcode: `brew install xcodegen && cd ios && xcodegen && open PSShare.xcodeproj` (bei beiden Targets dein Team wählen).
+Install `PS-Share-iPhone-….ipa` with **AltStore**, **SideStore**, **Sideloadly** or **TrollStore** – or build it on a Mac with Xcode: `brew install xcodegen && cd ios && xcodegen && open PSShare.xcodeproj` (select your team for both targets).
 
 ### Android
-`PS-Share-Android.apk` aufs Handy laden und öffnen („Installation aus unbekannten Quellen“ erlauben).
+Download `PS-Share-Android-….apk` to the phone and open it (allow “install from unknown sources”).
 
-### Spiegeln
-1. Verbindungsart wählen:
-   - **WLAN** – „PS4 suchen“ findet die PS4 automatisch.
-   - **Adresse** – IP oder Name eintippen, optional mit Port (`192.168.2.20`, `meinhaus.ddns.net:9988`). Für andere Netze zu Hause (Repeater, Gast-WLAN, zweiter Router) oder mit Portweiterleitung.
-   - **Von überall** – Code vom Fernseher + Relay-Server eintragen (siehe unten).
-2. Bild einstellen: **Auflösung** (Auto/540p/720p/1080p), **Bilder pro Sekunde** (15–60), **Schärfe**.
-3. **„Spiegeln starten“** tippen und die Bildschirmaufnahme erlauben.
+### Mirroring
+1. Choose how to connect:
+   - **„WLAN“** (Wi-Fi) – **„PS4 suchen“** (search PS4) finds the PS4 automatically.
+   - **„Adresse“** (address) – type an IP or host name, optionally with port (`192.168.2.20`, `myhome.ddns.net:9988`). For other networks at home (repeater, guest Wi-Fi, second router) or with port forwarding.
+   - **„Von überall“** (from anywhere) – enter the code from the TV + relay server (see below).
+2. Picture settings: **„Auflösung“** (resolution: auto/540p/720p/1080p), **„Bilder pro Sekunde“** (frames per second, 15–60), **„Schärfe“** (sharpness/quality).
+3. Tap **„Spiegeln starten“** (start mirroring) and allow screen recording.
 
-Über das 🎨-Symbol stellst du das **Thema** der App ein (dieselben 6 Themen wie auf der PS4) und schaltest Animationen an/aus.
+The 🎨 icon sets the app **theme** (the same 6 themes as on the PS4) and turns animations on/off.
 
-## 4. Fernverbindung (anderes WLAN, mobile Daten)
+## 4. Remote connection (other Wi-Fi, mobile data)
 
-Handy und PS4 sind in verschiedenen Netzen? Dann treffen sich beide auf einem kleinen **Relay-Server**. Die PS4 meldet sich dort mit ihrem 6-stelligen Code an, das Handy nennt denselben Code – der Server leitet das Bild weiter. **Kein Port muss an der PS4 geöffnet werden.**
+Phone and PS4 on different networks? Then both meet on a small **relay server**. The PS4 registers there with its 6-digit code, the phone sends the same code, and the server forwards the picture. **No port has to be opened on the PS4.**
 
-Den Relay-Server stellst du einmal irgendwo auf, wo er aus dem Internet erreichbar ist (TCP-Port **9989**):
+Set up the relay server once somewhere reachable from the internet (TCP port **9989**):
 
-| Wo | Wie |
+| Where | How |
 |---|---|
-| Linux-Server / VPS / Raspberry Pi | `python3 relay/relay.py` (nur Python 3.8+, keine Pakete) oder als Dienst: `relay/psshare-relay.service` |
-| Mit Docker | `docker build -t psshare-relay relay && docker run -d -p 9989:9989 --restart=always psshare-relay` |
-| Zu Hause (PC/Raspberry Pi) | wie oben + im Router Portweiterleitung TCP 9989 auf dieses Gerät; mit DynDNS-Namen (z. B. `meinhaus.ddns.net`) |
+| Linux server / VPS / Raspberry Pi | `python3 relay/relay.py` (Python 3.8+ only, no packages) or as a service: `relay/psshare-relay.service` |
+| With Docker | `docker build -t psshare-relay relay && docker run -d -p 9989:9989 --restart=always psshare-relay` |
+| At home (PC/Raspberry Pi) | as above + forward TCP 9989 to that device in your router; use a DynDNS name (e.g. `myhome.ddns.net`) |
 
-Dann:
-1. **PS4:** OPTIONS → Fernverbindung **An** → Relay-Server eintragen (z. B. `meinhaus.ddns.net`). Der Code erscheint auf dem Startbildschirm, die Statusanzeige wird grün.
-2. **Handy:** „Von überall“ → Code + denselben Relay-Server → Spiegeln starten.
+Then:
+1. **PS4:** OPTIONS → „Fernverbindung“ (remote connection) **„An“** (on) → enter the relay server under „Relay-Server“ (e.g. `myhome.ddns.net`). The code appears on the home screen and the status dot turns green.
+2. **Phone:** „Von überall“ (from anywhere) → code + the same relay server → „Spiegeln starten“ (start mirroring).
 
-Hinweis: Über das Internet hängt die Bildqualität von der Upload-Geschwindigkeit ab – dort am besten 540p/720p mit 24 FPS wählen. Die Verbindung ist nicht verschlüsselt; wer den Code kennt, kann ein Bild an die PS4 senden. Mit „Neuen Code erzeugen“ machst du alte Codes ungültig.
+Note: over the internet, picture quality depends on your upload speed – 540p/720p at 24 FPS works best. The connection is not encrypted; anyone who knows the code can send a picture to the PS4. „Neuen Code erzeugen“ (generate new code) invalidates old codes.
 
-## Fehlersuche
+## Troubleshooting
 
-- **„Keine PS4 gefunden“** – Läuft PS-Share auf der PS4? Selbes Netz (kein Gast-WLAN/Client-Isolation)? Sonst „Adresse“ mit der IP vom Fernseher.
-- **Fernverbindung: Punkt bleibt rot/gelb** – Relay-Server läuft? Port 9989 erreichbar? Adresse auf PS4 und Handy gleich?
-- **„Keine PS4 mit diesem Code“** – Code vertippt oder Fernverbindung auf der PS4 aus.
-- **Ruckelt** – Auflösung 540p, 24 FPS, PS4 per LAN-Kabel.
-- **PS4 ohne Handy testen** – vom PC: `pip install pillow && python3 tools/send_test.py <PS4-IP>`.
+- **“The data for the following application is corrupted”** – use version 2.0.1 or newer; delete the old app first, then install the new `.pkg`.
+- **„Keine PS4 gefunden“ (no PS4 found)** – Is PS-Share running on the PS4? Same network (no guest Wi-Fi / client isolation)? Otherwise use „Adresse“ (address) with the IP shown on the TV.
+- **Remote connection: dot stays red/yellow** – Is the relay server running? Is port 9989 reachable? Same address on PS4 and phone?
+- **„Keine PS4 mit diesem Code“ (no PS4 with this code)** – code mistyped, or remote connection is off on the PS4.
+- **Stuttering** – resolution 540p, 24 FPS, connect the PS4 with a LAN cable.
+- **Test the PS4 without a phone** – from a PC: `pip install pillow && python3 tools/send_test.py <PS4-IP>`.
 
 ---
 
-## Für Entwickler
+## For developers
 
 ```
-ps4/src/main_ps4.cpp      Videoausgabe, Controller, Netzwerk-Init, Hauptschleife
-ps4/src/mirror_server.*   TCP-Server, Relay-Client, JPEG-Decoder (plattformunabhängig)
-ps4/src/ui.*              Oberfläche: Startbildschirm, Menü, Tastatur, Themen
-ps4/src/gfx.*             Software-Grafik: Formen, Alpha, Skalierung, TrueType-Text
-ps4/src/settings.*        Einstellungen (INI)
-ps4/test/main_linux.cpp   Linux-Version desselben Codes für Tests und Screenshots
-ios/                      SwiftUI-App + ReplayKit-Erweiterung (XcodeGen)
-android/                  Kotlin + Jetpack Compose, MediaProjection-Dienst
-relay/relay.py            Relay-Server (asyncio)
-tools/                    Test-Client, End-to-End-Tests, Testbild-Sender
+ps4/src/main_ps4.cpp      video output, controller, network init, main loop
+ps4/src/mirror_server.*   TCP server, relay client, JPEG decoder (platform independent)
+ps4/src/ui.*              interface: home screen, menu, keyboard, themes
+ps4/src/gfx.*             software graphics: shapes, alpha, scaling, TrueType text
+ps4/src/settings.*        settings (INI)
+ps4/test/main_linux.cpp   Linux build of the same code for tests, screenshots and benchmarks
+ios/                      SwiftUI app + ReplayKit extension (XcodeGen)
+android/                  Kotlin + Jetpack Compose, MediaProjection service
+relay/relay.py            relay server (asyncio)
+tools/                    test client, end-to-end tests, test-pattern sender
 ```
 
-### Protokoll v2 (TCP)
-1. PS4 → Handy: `PSMIRROR 2\n` (11 Bytes), dann jederzeit `RES <breite> <höhe>\n` (Wunsch-Auflösung, `0 0` = Handy entscheidet).
-2. Handy → PS4: `"PSMF"` + Länge (uint32 BE) + JPEG. Länge 0 = Keepalive. Bei stehendem Bild schickt das Handy jede Sekunde das letzte Bild erneut; nach 8 s Stille trennt die PS4.
-3. Relay (Port 9989): PS4 sendet `PSRELAY HOST <code>\n` → `OK`, `PING` alle 20 s, `GO` bei Kopplung. Handy sendet `PSRELAY JOIN <code>\n`; danach werden die Bytes unverändert durchgereicht (Fehler: `ERR NOHOST`).
+### Protocol v2 (TCP)
+1. PS4 → phone: `PSMIRROR 2\n` (11 bytes), then at any time `RES <width> <height>\n` (requested resolution, `0 0` = phone decides).
+2. Phone → PS4: `"PSMF"` + length (uint32 BE) + JPEG. Length 0 = keepalive. When the picture doesn't change, the phone resends the last frame every second; after 8 s of silence the PS4 disconnects.
+3. Relay (port 9989): the PS4 sends `PSRELAY HOST <code>\n` → `OK`, `PING` every 20 s, `GO` when paired. The phone sends `PSRELAY JOIN <code>\n`; after that, bytes are passed through unchanged (error: `ERR NOHOST`).
 
-### Bauen & testen
+### Build & test
 ```bash
-cd ps4 && make test     # Server + Relay End-to-End (braucht Pillow)
-cd ps4 && make shots    # Screenshots aller PS4-Bildschirme nach build/shots/
-export OO_PS4_TOOLCHAIN=/pfad/zu/OpenOrbis/PS4Toolchain && cd ps4 && make   # .pkg
-cd android && gradle assembleRelease                                        # .apk (Android SDK nötig)
+cd ps4 && make test     # server + relay end-to-end (needs Pillow)
+cd ps4 && make shots    # screenshots of all PS4 screens to build/shots/
+cd ps4 && make linux && build/psshare-linux bench assets/fonts/Gontserrat-Regular.ttf   # render speed
+export OO_PS4_TOOLCHAIN=/path/to/OpenOrbis/PS4Toolchain && cd ps4 && make            # .pkg
+cd android && gradle assembleRelease                                                 # .apk (needs Android SDK)
 ```
 
-Schrift: Gontserrat (SIL Open Font License, `ps4/assets/fonts/OFL.txt`). JPEG/TrueType: stb (Public Domain).
+To publish a release, bump the number in `VERSION` and push – the workflow builds everything and creates/updates the release `v<VERSION>` with the notes from `.github/release-notes.md`.
+
+Font: Gontserrat (SIL Open Font License, `ps4/assets/fonts/OFL.txt`). JPEG/TrueType: stb (public domain).
 
 ---
 Made by **tec-ali**

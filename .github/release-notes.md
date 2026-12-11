@@ -1,34 +1,35 @@
-## PS-Share – Handy-Bildschirm auf die PS4 spiegeln
+## PS-Share – Mirror your phone screen to your PS4
 **Made by tec-ali**
 
 ### Downloads
-| Datei | Für |
+| File | For |
 |---|---|
-| `PS-Share-PS4-….pkg` | PS4 mit GoldHEN – über den Package Installer installieren |
-| `PS-Share-Android-….apk` | Android 8+ – direkt installieren |
-| `PS-Share-iPhone-….ipa` | iPhone mit iOS 15+ – mit AltStore, SideStore oder Sideloadly installieren |
+| `PS-Share-PS4-….pkg` | PS4 with GoldHEN – install via the Package Installer |
+| `PS-Share-Android-….apk` | Android 8+ – install directly |
+| `PS-Share-iPhone-….ipa` | iPhone with iOS 15+ – install with AltStore, SideStore, Sideloadly or TrollStore |
 
-### Neu in 2.0.3
-- Credits: **Made by tec-ali** in der PS4-App (Startbildschirm und Menü), der iPhone-App und der Android-App.
+### New in 2.0.3
+- Credits: **Made by tec-ali** in the PS4 app (home screen and menu), the iPhone app and the Android app.
+- README and release notes are now in English (the apps stay in German).
 
-### Neu in 2.0.2
-- **PS4:** Menü und Animationen deutlich flüssiger. Gezeichnet wird jetzt im normalen Arbeitsspeicher statt direkt im (für die CPU sehr langsamen) Grafikspeicher, der Hintergrund wird viel sparsamer berechnet, und hinter dem Menü steht ein Standbild.
-- **PS4:** Die Menü-Markierung bewegt sich jetzt immer gleich schnell, und kein Tastendruck geht mehr verloren.
+### New in 2.0.2
+- **PS4:** Much smoother menu and animations. Drawing now happens in normal RAM instead of directly in video memory (which is very slow for the CPU to read), the background is computed far more efficiently, and a still image sits behind the menu.
+- **PS4:** The menu highlight now always moves at the same speed, and no button press gets lost.
 
-### Neu in 2.0.1
-- **PS4:** Behoben: „The data for the following application is corrupted“ beim Starten. Im Paket fehlten die Systemmodule `libc.prx` und `libSceFios2.prx`. Bitte die alte PS-Share-Version zuerst löschen und dann die neue .pkg installieren.
+### New in 2.0.1
+- **PS4:** Fixed “The data for the following application is corrupted” on launch. The package was missing the system modules `libc.prx` and `libSceFios2.prx`. Please delete the old PS-Share first, then install the new .pkg.
 
-### Neu in 2.0.0
-- **PS4:** neues animiertes Design, Menü über die OPTIONS-Taste mit 6 Themen, Bildmodus (Einpassen/Ausfüllen/Strecken), Stream-Auflösung (Auto/540p/720p/1080p), Statistik-Anzeige
-- **iPhone:** neues Design mit Themen und Animationen, Einstellungen für Auflösung, Bilder pro Sekunde und Schärfe
-- **Android-App** (neu) mit denselben Funktionen
-- **Fernverbindung:** Verbinden auch aus einem anderen WLAN oder mit mobilen Daten – per Code über einen eigenen Relay-Server (`relay/relay.py`)
+### New in 2.0.0
+- **PS4:** new animated design, menu on the OPTIONS button with 6 themes, picture mode (fit/fill/stretch), stream resolution (auto/540p/720p/1080p), stats overlay
+- **iPhone:** new design with themes and animations, settings for resolution, frames per second and quality
+- **Android app** (new) with the same features
+- **Remote connection:** connect from a different Wi-Fi or mobile data – with a code through your own relay server (`relay/relay.py`)
 
-### Kurzanleitung
-1. PS-Share auf der PS4 starten – IP-Adresse und Code stehen auf dem Fernseher.
-2. App auf dem Handy öffnen, „WLAN“ → „PS4 suchen“ (oder „Adresse“ / „Von überall“).
-3. „Spiegeln starten“ tippen.
+### Quick start
+1. Start PS-Share on the PS4 – the IP address and code are shown on the TV.
+2. Open the app on your phone, „WLAN“ (Wi-Fi) → „PS4 suchen“ (search PS4), or „Adresse“ (address) / „Von überall“ (from anywhere).
+3. Tap „Spiegeln starten“ (start mirroring).
 
-Ausführliche Anleitung und Einrichtung des Relay-Servers: siehe README.
+Full guide and relay server setup: see the README.
 
-Hinweis: Es wird nur das Bild übertragen, kein Ton.
+Note: only the picture is sent, no sound. The apps are in German.
