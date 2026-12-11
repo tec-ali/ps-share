@@ -38,6 +38,8 @@ struct SettingsView: View {
                             CardTitle(text: "Über", symbol: "info.circle", theme: theme)
                             Text("PS-Share spiegelt deinen Bildschirm auf eine PS4 mit der PS-Share-Homebrew-App. Das Thema der PS4 stellst du dort im Menü (OPTIONS-Taste) ein.")
                                 .font(.footnote).foregroundColor(theme.textDim)
+                            Text("Made by tec-ali")
+                                .font(.footnote.weight(.semibold)).foregroundColor(theme.text)
                         }
                     }
                     .padding(20)

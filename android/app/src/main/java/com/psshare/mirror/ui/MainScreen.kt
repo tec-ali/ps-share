@@ -262,6 +262,8 @@ fun MainScreen(config: Config, status: MirrorStatus, onStart: () -> Unit, onStop
 
                     Tip(Icons.Filled.SettingsEthernet, "PS4 am besten per LAN-Kabel anschließen – das macht das Bild flüssiger.", theme)
                     Tip(Icons.Filled.VolumeOff, "Es wird nur das Bild übertragen, kein Ton.", theme)
+                    Text("Made by tec-ali", color = theme.textDim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                     Spacer(Modifier.height(24.dp))
                 }
             }

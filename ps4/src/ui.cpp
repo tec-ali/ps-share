@@ -421,6 +421,7 @@ void Ui::drawHome(const Surface& s, double t, const ServerStatus& st) {
     }
 
     drawHintBar(s, {{"OPTIONS", "Menü & Einstellungen"}, {"PS", "App verlassen"}}, 960);
+    font_.drawCentered(s, cx, 1030, "Made by tec-ali", 22, rgb(th.textDim), fade * 3 / 4);
 }
 
 void Ui::drawMirror(const Surface& s, double t, const ServerStatus& st, const Frame* frame) {
@@ -517,6 +518,10 @@ void Ui::drawMenu(const Surface& s, double t) {
     roundRect(s, x, y, panelW, h, 36, rgb(th.card), th.cardAlpha * alpha / 255);
     roundRectOutline(s, x, y, panelW, h, 36, 2, rgb(th.accent), 60 * alpha / 255);
     font_.draw(s, x + 50, y + 40, "Einstellungen", 56, rgb(th.text), alpha);
+    {
+        const char* credit = "by tec-ali";
+        font_.draw(s, x + panelW - 56 - font_.measure(credit, 24), y + 66, credit, 24, rgb(th.accent), alpha);
+    }
 
     auto items = visibleItems();
     const int itemH = 74, listTop = y + 136;

@@ -1,4 +1,5 @@
 ## PS-Share – Handy-Bildschirm auf die PS4 spiegeln
+**Made by tec-ali**
 
 ### Downloads
 | Datei | Für |
@@ -6,6 +7,9 @@
 | `PS-Share-PS4-….pkg` | PS4 mit GoldHEN – über den Package Installer installieren |
 | `PS-Share-Android-….apk` | Android 8+ – direkt installieren |
 | `PS-Share-iPhone-….ipa` | iPhone mit iOS 15+ – mit AltStore, SideStore oder Sideloadly installieren |
+
+### Neu in 2.0.3
+- Credits: **Made by tec-ali** in der PS4-App (Startbildschirm und Menü), der iPhone-App und der Android-App.
 
 ### Neu in 2.0.2
 - **PS4:** Menü und Animationen deutlich flüssiger. Gezeichnet wird jetzt im normalen Arbeitsspeicher statt direkt im (für die CPU sehr langsamen) Grafikspeicher, der Hintergrund wird viel sparsamer berechnet, und hinter dem Menü steht ein Standbild.

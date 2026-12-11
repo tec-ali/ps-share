@@ -43,6 +43,10 @@ struct ContentView: View {
                     BroadcastButton(theme: theme, live: isLive) { broadcast.start() }
                         .padding(.top, 4)
                     tips
+                    Text("Made by tec-ali")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundColor(theme.textDim)
+                        .padding(.top, 8)
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 40)
