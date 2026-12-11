@@ -18,6 +18,10 @@ Handy ──JPEG über TCP──▶ PS4 (Homebrew) ──▶ Fernseher
 
 ---
 
+## Credits
+
+**PS-Share – made by [tec-ali](https://github.com/tec-ali)**
+
 ## 1. Dateien herunterladen
 
 GitHub Actions baut bei jedem Push alles automatisch: **Actions → Build → letzter grüner Lauf → Artifacts**
@@ -123,3 +127,6 @@ cd android && gradle assembleRelease                                        # .a
 ```
 
 Schrift: Gontserrat (SIL Open Font License, `ps4/assets/fonts/OFL.txt`). JPEG/TrueType: stb (Public Domain).
+
+---
+Made by **tec-ali**
