@@ -1,0 +1,76 @@
+# XcodeGen-Projekt:  brew install xcodegen && cd ios && xcodegen
+# Danach PSShare.xcodeproj in Xcode oeffnen, unter "Signing & Capabilities"
+# bei beiden Targets dein Team auswaehlen und auf dem iPhone starten.
+name: PSShare
+options:
+  bundleIdPrefix: com.psshare
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  PSShare:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+    dependencies:
+      - target: PSShareBroadcast
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.psshare.mirror
+        PRODUCT_NAME: PSShare
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleDisplayName: PS-Share
+    entitlements:
+      path: App/PSShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.psshare.mirror
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: PS-Share
+        UILaunchScreen: {}
+        UIApplicationSupportsIndirectInputEvents: true
+        NSLocalNetworkUsageDescription: PS-Share sucht deine PS4 im lokalen Netzwerk und sendet das Bild deines iPhones dorthin.
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+
+  PSShareBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Broadcast
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.psshare.mirror.Broadcast
+        PRODUCT_NAME: PSShareBroadcast
+    entitlements:
+      path: Broadcast/PSShareBroadcast.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.psshare.mirror
+    info:
+      path: Broadcast/Info.plist
+      properties:
+        CFBundleDisplayName: PS-Share
+        NSLocalNetworkUsageDescription: PS-Share sendet das Bild deines iPhones an deine PS4 im lokalen Netzwerk.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer

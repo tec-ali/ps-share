@@ -1,0 +1,153 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  ps4:
+    name: PS4-App (.pkg)
+    runs-on: ubuntu-24.04
+    env:
+      OO_VERSION: v0.5.4
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Werkzeuge installieren
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld
+          python3 -m pip install --user pillow
+
+      - name: Tests (Linux-Version von Server + Renderer)
+        working-directory: ps4
+        run: make test
+
+      - name: OpenOrbis PS4 Toolchain laden
+        run: |
+          mkdir -p "$RUNNER_TEMP/oo"
+          curl -fsSL "https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/${OO_VERSION}/toolchain-llvm-18.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP/oo"
+          echo "OO_PS4_TOOLCHAIN=$RUNNER_TEMP/oo/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+
+      - name: eboot.bin, param.sfo und pkg.gp4 erzeugen
+        working-directory: ps4
+        run: make pkg.gp4
+
+      # PkgTool.Core (.NET) braucht libssl1.1, das es erst wieder in Ubuntu 20.04 gibt.
+      - name: PKG bauen (Ubuntu 20.04)
+        run: |
+          docker run --rm -e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 \
+            -v "$OO_PS4_TOOLCHAIN":/oo:ro -v "$PWD/ps4":/work -w /work ubuntu:20.04 bash -c '
+              apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libssl1.1 libicu66 >/dev/null &&
+              /oo/bin/linux/PkgTool.Core pkg_build pkg.gp4 .'
+          ls -la ps4/*.pkg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PS-Share-PS4-pkg
+          path: ps4/*.pkg
+
+  android:
+    name: Android-App (.apk)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: APK bauen
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+
+      - name: APK umbenennen
+        run: cp android/app/build/outputs/apk/release/app-release.apk PS-Share-Android.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PS-Share-Android-apk
+          path: PS-Share-Android.apk
+
+  ios:
+    name: iPhone-App (.ipa, unsigniert)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode-Projekt erzeugen
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen
+
+      - name: Bauen
+        working-directory: ios
+        run: |
+          xcodebuild -project PSShare.xcodeproj -target PSShare -configuration Release \
+            -sdk iphoneos SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+
+      - name: IPA packen (ad-hoc signiert, mit Entitlements)
+        working-directory: ios
+        run: |
+          APP=build/Release-iphoneos/PSShare.app
+          codesign -f -s - --entitlements Broadcast/PSShareBroadcast.entitlements "$APP/PlugIns/PSShareBroadcast.appex"
+          codesign -f -s - --entitlements App/PSShare.entitlements "$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry PS-Share.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PS-Share-iPhone-ipa
+          path: ios/PS-Share.ipa
+
+  release:
+    name: Release veröffentlichen
+    # Erstellt bzw. aktualisiert das Release "v<VERSION>" (Datei VERSION im Repo)
+    # Wartet nur auf die PS4-PKG, damit sie sofort im Release ist.
+    if: github.event_name != 'pull_request'
+    needs: [ps4]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version lesen
+        id: ver
+        run: echo "tag=v$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Dateien umbenennen
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          cd dist
+          mv IV0000-PSSH00001_00-PSSHAREMIRROR000.pkg "PS-Share-PS4-${TAG}.pkg"
+          if [ -f PS-Share.ipa ]; then mv PS-Share.ipa "PS-Share-iPhone-${TAG}.ipa"; fi
+          if [ -f PS-Share-Android.apk ]; then mv PS-Share-Android.apk "PS-Share-Android-${TAG}.apk"; fi
+          ls -la
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: PS-Share ${{ steps.ver.outputs.tag }}
+          body_path: .github/release-notes.md
+          files: dist/*
+          overwrite_files: true
+          make_latest: true

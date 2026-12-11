@@ -1,0 +1,28 @@
+# PS4-Build
+ps4/build/
+ps4/eboot.bin
+ps4/pkg.gp4
+ps4/*.pkg
+ps4/sce_sys/param.sfo
+ps4/sce_sys/about/
+ps4/sce_module/
+
+# iOS (von XcodeGen erzeugt)
+ios/*.xcodeproj
+ios/build/
+ios/Payload/
+ios/*.ipa
+ios/App/Info.plist
+ios/App/PSShare.entitlements
+ios/Broadcast/Info.plist
+ios/Broadcast/PSShareBroadcast.entitlements
+
+__pycache__/
+.DS_Store
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
